@@ -1,0 +1,134 @@
+name: Robot Framework Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        run: |
+          python3 --version
+          pip3 install robotframework robotframework-requests
+
+      - name: Start Juice Shop
+        run: |
+          cd ../juice-shop-master && npm start &
+          sleep 20
+          curl -s http://localhost:3000
+
+      - name: Run API Tests
+        run: |
+          robot --outputdir results/api tests/api/
+
+      - name: Upload API Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-results
+          path: results/
+
+  selenium-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        run: |
+          python3 --version
+          pip3 install robotframework robotframework-seleniumlibrary
+
+      - name: Install Chrome
+        run: |
+          wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | apt-key add -
+          echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google-chrome.list
+          apt-get update && apt-get install -y google-chrome-stable
+
+      - name: Start Juice Shop
+        run: |
+          cd ../juice-shop-master && npm start &
+          sleep 20
+
+      - name: Run Selenium Tests
+        run: |
+          robot --outputdir results/selenium tests/web/selenium/
+
+      - name: Upload Selenium Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-test-results
+          path: results/
+
+  browser-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        run: |
+          python3 --version
+          pip3 install robotframework robotframework-browser
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install Chromium
+        run: |
+          npx playwright install chromium
+
+      - name: Start Juice Shop
+        run: |
+          cd ../juice-shop-master && npm start &
+          sleep 20
+
+      - name: Run Browser Tests
+        run: |
+          rfbrowser init
+          robot --outputdir results/browser tests/web/browser/
+
+      - name: Upload Browser Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: results/
+
+  mobile-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        run: |
+          python3 --version
+          pip3 install robotframework robotframework-appiumlibrary
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Start Juice Shop
+        run: |
+          cd ../juice-shop-master && npm start &
+          sleep 20
+
+      - name: Run Mobile Tests
+        run: |
+          robot --outputdir results/mobile tests/mobile/
+
+      - name: Upload Mobile Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-test-results
+          path: results/

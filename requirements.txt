@@ -1,0 +1,11 @@
+# Core Framework
+robotframework>=6.1.1
+
+# UI Automation (Playwright-based)
+robotframework-browser>=18.0.0
+
+# API Automation (For Data Setup/Teardown)
+robotframework-requests>=0.9.5
+
+# Security/2FA Native Python Library
+pyotp>=2.9.0

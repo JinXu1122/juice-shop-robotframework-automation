@@ -1,0 +1,106 @@
+pipeline {
+    agent any
+
+    environment {
+        NODE_VERSION = '18'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                echo 'Checking out source code...'
+                checkout scm
+            }
+        }
+
+        stage('Setup Python') {
+            steps {
+                echo 'Setting up Python environment...'
+                sh '''
+                    python3 --version
+                    pip3 install robotframework robotframework-requests robotframework-seleniumlibrary robotframework-browser robotframework-appiumlibrary
+                '''
+            }
+        }
+
+        stage('Start Juice Shop') {
+            steps {
+                echo 'Starting Juice Shop application...'
+                sh '''
+                    cd ../juice-shop-master && npm start &
+                    sleep 20
+                    curl -s http://localhost:3000 > /dev/null || exit 1
+                '''
+            }
+        }
+
+        stage('API Tests') {
+            steps {
+                echo 'Running API tests...'
+                sh '''
+                    robot --outputdir results/api --log api_log.html --report api_report.html tests/api/ || true
+                '''
+            }
+        }
+
+        stage('Selenium Tests') {
+            steps {
+                echo 'Running Selenium tests...'
+                sh '''
+                    robot --outputdir results/selenium --log selenium_log.html --report selenium_report.html tests/web/selenium/ || true
+                '''
+            }
+        }
+
+        stage('Browser Tests') {
+            steps {
+                echo 'Running Browser Library tests...'
+                sh '''
+                    rfbrowser init || true
+                    robot --outputdir results/browser --log browser_log.html --report browser_report.html tests/web/browser/ || true
+                '''
+            }
+        }
+
+        stage('Mobile Tests') {
+            steps {
+                echo 'Running Mobile tests...'
+                sh '''
+                    robot --outputdir results/mobile --log mobile_log.html --report mobile_report.html tests/mobile/ || true
+                '''
+            }
+        }
+
+        stage('Publish Reports') {
+            steps {
+                echo 'Publishing test reports...'
+                publishHTML([
+                    reportDir: 'results',
+                    reportFiles: '**/report.html',
+                    reportName: 'Robot Framework Test Report'
+                ])
+                junit 'results/**/*.xml'
+            }
+        }
+
+        stage('Stop Juice Shop') {
+            steps {
+                echo 'Stopping Juice Shop...'
+                sh '''
+                    pkill -f "npm start" || true
+                    pkill -f "node" || true
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            echo 'Cleaning up workspace...'
+            sh '''
+                rm -rf results/ screenshots/ 2>/dev/null || true
+            '''
+            cleanWs()
+        }
+    }
+}
